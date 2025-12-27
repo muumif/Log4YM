@@ -224,8 +224,9 @@ export function GlobePlugin() {
     if (!containerRef.current) return;
 
     // Add safety check for WebGL support
+    let canvas: HTMLCanvasElement | null = null;
     try {
-      const canvas = document.createElement('canvas');
+      canvas = document.createElement('canvas');
       const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
       if (!gl) {
         console.error('WebGL not supported');
@@ -236,6 +237,9 @@ export function GlobePlugin() {
       console.error('WebGL check failed:', e);
       setWebglError('Failed to initialize WebGL. Please ensure your browser supports WebGL.');
       return;
+    } finally {
+      // Clean up temporary canvas
+      canvas = null;
     }
 
     let globe: GlobeInstance | null = null;
