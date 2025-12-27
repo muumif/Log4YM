@@ -238,7 +238,7 @@ export function GlobePlugin() {
       return;
     }
 
-    let globe: GlobeInstance;
+    let globe: GlobeInstance | null = null;
     
     try {
       // @ts-expect-error - globe.gl typings issue
@@ -248,6 +248,11 @@ export function GlobePlugin() {
       setWebglError('Failed to initialize 3D Globe. Your browser may not support required features.');
       return;
     }
+
+    // Variables for cleanup
+    let resizeObserver: ResizeObserver | null = null;
+    let resizeTimeout: ReturnType<typeof setTimeout> | null = null;
+    let debouncedResizeFn: (() => void) | null = null;
 
     try {
       globe(containerRef.current)
@@ -308,7 +313,6 @@ export function GlobePlugin() {
       globeRef.current = globe;
 
       // Handle resize - use ResizeObserver for container size changes (FlexLayout panels)
-      let resizeTimeout: ReturnType<typeof setTimeout> | null = null;
       let lastWidth = 0;
       let lastHeight = 0;
       let isResizing = false;
@@ -343,8 +347,11 @@ export function GlobePlugin() {
         resizeTimeout = setTimeout(handleResize, 300);
       };
 
+      // Store reference for cleanup
+      debouncedResizeFn = debouncedResize;
+
       // ResizeObserver detects container size changes from FlexLayout
-      const resizeObserver = new ResizeObserver(debouncedResize);
+      resizeObserver = new ResizeObserver(debouncedResize);
 
       resizeObserver.observe(containerRef.current);
 
@@ -357,21 +364,26 @@ export function GlobePlugin() {
       // Start animation
       animationRef.current = requestAnimationFrame(animateBeam);
 
-      return () => {
-        resizeObserver.disconnect();
-        window.removeEventListener('resize', debouncedResize);
-        if (resizeTimeout) {
-          clearTimeout(resizeTimeout);
-        }
-        if (animationRef.current) {
-          cancelAnimationFrame(animationRef.current);
-        }
-      };
     } catch (e) {
       console.error('Error during globe initialization:', e);
       setWebglError('Failed to initialize 3D Globe. Please try refreshing the page or use a different browser.');
-      return;
     }
+
+    // Cleanup function - always returned regardless of initialization success
+    return () => {
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+      }
+      if (debouncedResizeFn) {
+        window.removeEventListener('resize', debouncedResizeFn);
+      }
+      if (resizeTimeout) {
+        clearTimeout(resizeTimeout);
+      }
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+      }
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stationLat, stationLon, stationGrid]);
 
